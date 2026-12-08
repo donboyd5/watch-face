@@ -40,14 +40,12 @@ class BearingsView extends WatchUi.WatchFace {
     private const COLOR_BAR_MISSED = 0x1F4F80;
     private const COLOR_AOD = 0xAAAAAA;
     private const COLOR_GRID = 0x3A3A3A;
-    private const COLOR_GOAL_TICK = 0xC8C8C8;
 
     private const LEFT = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
     private const RIGHT = Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER;
     private const CENTER = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
 
     private var _asleep as Boolean = false;
-    private var _scaleFont as Graphics.VectorFont?;   // small type for the step chart's scale
 
     // Slow-changing data, refreshed once a minute rather than every second.
     private var _cachedMinute as Number = -1;
@@ -66,8 +64,6 @@ class BearingsView extends WatchUi.WatchFace {
     }
 
     function onLayout(dc as Dc) as Void {
-        // Smaller than the smallest built-in font, so the scale stays quiet.
-        _scaleFont = Graphics.getVectorFont({ :face => ["RobotoCondensedRegular", "RobotoRegular"], :size => 22 });
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -139,8 +135,11 @@ class BearingsView extends WatchUi.WatchFace {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(112, 332, Graphics.FONT_TINY, steps.toString(), CENTER);
         dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(356, 332, Graphics.FONT_TINY, goal > 0 ? goal.toString() : "--", CENTER);
-        drawStepBars(dc, cx, 392, steps, goal);
+        var goalText = goal > 0 ? goal.toString() : "--";
+        dc.drawText(356, 332, Graphics.FONT_TINY, goalText, CENTER);
+        // The chart's goal line runs out under the goal number, which labels it.
+        var goalRight = 356 + dc.getTextWidthInPixels(goalText, Graphics.FONT_TINY) / 2;
+        drawStepBars(dc, cx, 384, steps, goal, goalRight);
 
         // Altitude, with a small mountain beside it
         var altW = dc.getTextWidthInPixels(_altitude, Graphics.FONT_XTINY);
@@ -335,45 +334,48 @@ class BearingsView extends WatchUi.WatchFace {
         dc.setPenWidth(1);
     }
 
-    // Seven bars: six previous days then today. Bright when the goal was met.
-    // A light tick across each bar marks that day's goal. Faint lines mark the
-    // top and bottom of the chart, with their values in small type at the left.
-    private function drawStepBars(dc as Dc, cx as Number, baseY as Number, steps as Number, goal as Number) as Void {
+    // Seven bars: six previous days then today (green). A past day is bright
+    // blue if its goal was met. The grey line is today's goal; it carries on
+    // to the right, under the grey goal number, so that number says what the
+    // line is worth. The line is always at the same height, and a day far over
+    // goal is cut off at the top of the chart.
+    private function drawStepBars(dc as Dc, cx as Number, baseY as Number, steps as Number, goal as Number,
+            lineRight as Number) as Void {
         var barW = 12;
         var gap = 7;
         var maxH = 46;
+        var goalH = 32;     // height of a bar that exactly meets the goal
         var n = _pastSteps.size() + 1;
         var width = n * barW + (n - 1) * gap;
         var left = cx - width / 2;
 
-        var peak = steps > goal ? steps : goal;
-        for (var i = 0; i < _pastSteps.size(); i++) {
-            if (_pastSteps[i] > peak) {
-                peak = _pastSteps[i];
+        // Bars are measured against the goal. With no goal, against the best day.
+        var full = goal;
+        var fullH = goalH;
+        if (goal <= 0) {
+            full = steps > 1 ? steps : 1;
+            for (var i = 0; i < _pastSteps.size(); i++) {
+                if (_pastSteps[i] > full) {
+                    full = _pastSteps[i];
+                }
             }
+            fullH = maxH;
         }
-        var top = scaleTop(peak);
 
-        // Scale: top and bottom lines, and what they stand for
         dc.setPenWidth(1);
         dc.setColor(COLOR_GRID, Graphics.COLOR_TRANSPARENT);
-        dc.drawLine(left - 4, baseY - maxH, left + width + 4, baseY - maxH);
         dc.drawLine(left - 4, baseY, left + width + 4, baseY);
-        var scaleFont = _scaleFont;
-        if (scaleFont != null) {
-            dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(left - 9, baseY - maxH + 9, scaleFont, (top / 1000).toString() + "k", RIGHT);
-            dc.drawText(left - 9, baseY - 9, scaleFont, "0", RIGHT);
-        }
 
         var x = left;
         for (var i = 0; i < n; i++) {
             var isToday = (i == n - 1);
             var s = isToday ? steps : _pastSteps[i];
             var g = isToday ? goal : _pastGoals[i];
-            var barH = maxH * s / top;
+            var barH = fullH * s / full;
             if (barH < 3) {
                 barH = 3;
+            } else if (barH > maxH) {
+                barH = maxH;
             }
             var color = (g > 0 && s >= g) ? COLOR_BAR : COLOR_BAR_MISSED;
             if (isToday) {
@@ -381,26 +383,13 @@ class BearingsView extends WatchUi.WatchFace {
             }
             dc.setColor(color, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(x, baseY - barH, barW, barH, 3);
-
-            if (g > 0) {
-                var goalY = baseY - maxH * g / top;
-                dc.setColor(COLOR_GOAL_TICK, Graphics.COLOR_TRANSPARENT);
-                dc.fillRectangle(x - 2, goalY - 1, barW + 4, 2);
-            }
             x += barW + gap;
         }
-    }
 
-    // The chart's top value: the highest count rounded up to a round number.
-    private function scaleTop(peak as Number) as Number {
-        var unit = 1000;
-        if (peak > 20000) {
-            unit = 5000;
-        } else if (peak > 10000) {
-            unit = 2000;
+        if (goal > 0) {
+            dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(left - 4, baseY - goalH - 1, lineRight - (left - 4), 2);
         }
-        var top = ((peak + unit - 1) / unit) * unit;
-        return top < unit ? unit : top;
     }
 
     // Half sun on a horizon with an arrow: up for sunrise, down for sunset.
