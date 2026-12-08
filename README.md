@@ -9,6 +9,12 @@ Each face is its own folder (manifest, resources, Monkey C source).
 | `bearings` | Sunrise/sunset, date, time, weather with place name, floors, heart rate, battery, steps vs goal with 7-day bars, altitude, a seconds dot round the bezel; dimmed time-and-date always-on mode |
 | `digital-basic` | Simple test face: date, time with seconds, heart rate, steps, battery ring |
 
+Simulator screenshots (the simulator's sample data, not real readings):
+
+| `bearings` | `digital-basic` |
+| --- | --- |
+| <img src="screenshots/bearings.png" width="300" alt="bearings face"> | <img src="screenshots/digital-basic.png" width="300" alt="digital-basic face"> |
+
 ## Build and run
 
 The Connect IQ SDK (SDK Manager, an SDK, and the device profile) is installed on Windows; these scripts drive it from WSL using Linux Java.
@@ -16,9 +22,12 @@ The Connect IQ SDK (SDK Manager, an SDK, and the device profile) is installed on
 ```bash
 ./build.sh bearings     # -> bin/bearings-fenix9pro51mm.prg
 ./run.sh bearings       # build, then load into the Windows simulator
+./shot.sh bearings      # build, load, and save screenshots/bearings.png
 ```
 
 `run.sh` starts the simulator if it is not running and stays attached, printing any app output, until Ctrl-C. `tools/sim-shell.sh` is a helper it uses to translate file paths for the simulator.
+
+`shot.sh` captures the simulator window (it need not be in front, but must not be minimised by hand) and trims the picture to the watch. Run it for a face whenever that face's appearance changes, and commit the new picture with the change.
 
 To install on the watch, set the watch's USB mode to MTP, plug it into Windows and copy the `.prg` into `GARMIN/Apps`.
 
