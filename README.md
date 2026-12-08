@@ -7,13 +7,14 @@ Each face is its own folder (manifest, resources, Monkey C source).
 | Face | What it shows |
 | --- | --- |
 | `bearings` | Sunrise/sunset, date, time, weather with place name, floors, heart rate, battery, steps vs goal with 7-day bars, altitude, a seconds dot round the bezel; dimmed time-and-date always-on mode |
+| `boardroom` | Quiet face for meetings: thin white time with the date, temperature and battery in grey; no colour, nothing that moves; time-only always-on mode |
 | `digital-basic` | Simple test face: date, time with seconds, heart rate, steps, battery ring |
 
 Simulator screenshots (the simulator's sample data, not real readings):
 
-| `bearings` | `digital-basic` |
-| --- | --- |
-| <img src="screenshots/bearings.png" width="300" alt="bearings face"> | <img src="screenshots/digital-basic.png" width="300" alt="digital-basic face"> |
+| `bearings` | `boardroom` | `digital-basic` |
+| --- | --- | --- |
+| <img src="screenshots/bearings.png" width="260" alt="bearings face"> | <img src="screenshots/boardroom.png" width="260" alt="boardroom face"> | <img src="screenshots/digital-basic.png" width="260" alt="digital-basic face"> |
 
 ## Build and run
 
@@ -39,3 +40,9 @@ Builds are signed with `~/.config/connectiq/developer_key.der` (override with `C
 - **Top-centre gap.** The watch draws its own green stopwatch icon at top centre while a stopwatch or timer runs, so sunrise and sunset sit either side of that spot.
 - **No compass.** Watch faces are not given a live heading; `Activity.Info.currentHeading` only returns a stale value.
 - **Seconds.** The dot is drawn only while the watch is awake; always-on mode updates once a minute.
+
+## Notes on `boardroom`
+
+- **Typeface.** The face uses [Jost](https://github.com/indestructible-type/Jost) (SIL Open Font License, copy in `boardroom/fonts/OFL.txt`) because the watch's built-in fonts have no light weight. Connect IQ needs bitmap fonts, so `boardroom/fonts/make.sh` turns the typeface into the three fonts under `boardroom/resources/fonts/` using `tools/make-font.py` (needs Python with Pillow). Rerun it only to change a size, weight or character set.
+- **Date.** Short form ("TUE 8 DEC") so it is the same width every day and readable at a glance.
+- **No permissions.** Temperature comes from the watch's own weather; the face asks for nothing.
