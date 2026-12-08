@@ -2,7 +2,6 @@ import Toybox.Activity;
 import Toybox.ActivityMonitor;
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.Math;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
@@ -76,28 +75,6 @@ class DigitalBasicView extends WatchUi.WatchFace {
         drawField(dc, w * 0.27, h, "HR", hr != null ? hr.toString() : "--");
         drawField(dc, cx, h, "STEPS", steps != null ? steps.toString() : "--");
         drawField(dc, w * 0.73, h, "BATT", stats.battery.format("%d") + "%");
-
-        // Compass probe: watch faces are not given the compass sensor, but the
-        // activity info sometimes carries a heading. Shows "--" when it doesn't.
-        dc.setColor(COLOR_LABEL, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.87, Graphics.FONT_XTINY, headingText(),
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-    }
-
-    // e.g. "NE 47°", or "HDG --" when the watch gives a watch face no heading.
-    private function headingText() as String {
-        var info = Activity.getActivityInfo();
-        if (info != null) {
-            var heading = info.currentHeading;
-            if (heading != null) {
-                var deg = Math.round(Math.toDegrees(heading)).toNumber();
-                deg = ((deg % 360) + 360) % 360;
-                var points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-                var point = points[((deg + 22) / 45) % 8];
-                return point + " " + deg + "°";
-            }
-        }
-        return "HDG --";
     }
 
     // Always-on display: time only, dimmed, and nudged a few pixels each
