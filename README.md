@@ -37,6 +37,7 @@ Builds are signed with `~/.config/connectiq/developer_key.der` (override with `C
 ## Notes on `bearings`
 
 - **Place name.** The watch gives a face the position of the weather reading but not always its name. When the name is missing, a background task asks BigDataCloud's free reverse-geocoding service for the town, through the phone, sending the reading's coordinates rounded to two decimals. It asks once per location and caches the answer; until then the face shows coordinates.
+- **Step chart.** Seven bars, six past days then today in green. The grey line through the chart is today's goal; it runs on to the right, under the grey goal number, so that number is the line's value. A past day's bar is bright blue if that day's goal was met. The line stays at the same height, so a day far over goal is cut off at the top of the chart.
 - **Top-centre gap.** The watch draws its own green stopwatch icon at top centre while a stopwatch or timer runs, so sunrise and sunset sit either side of that spot.
 - **No compass.** Watch faces are not given a live heading; `Activity.Info.currentHeading` only returns a stale value.
 - **Seconds.** The dot is drawn only while the watch is awake; always-on mode updates once a minute.

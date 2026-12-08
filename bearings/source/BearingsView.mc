@@ -39,6 +39,7 @@ class BearingsView extends WatchUi.WatchFace {
     private const COLOR_BAR = 0x3399FF;
     private const COLOR_BAR_MISSED = 0x1F4F80;
     private const COLOR_AOD = 0xAAAAAA;
+    private const COLOR_GRID = 0x3A3A3A;
 
     private const LEFT = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
     private const RIGHT = Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER;
@@ -134,8 +135,11 @@ class BearingsView extends WatchUi.WatchFace {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(112, 332, Graphics.FONT_TINY, steps.toString(), CENTER);
         dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(356, 332, Graphics.FONT_TINY, goal > 0 ? goal.toString() : "--", CENTER);
-        drawStepBars(dc, cx, 392, steps, goal);
+        var goalText = goal > 0 ? goal.toString() : "--";
+        dc.drawText(356, 332, Graphics.FONT_TINY, goalText, CENTER);
+        // The chart's goal line runs out under the goal number, which labels it.
+        var goalRight = 356 + dc.getTextWidthInPixels(goalText, Graphics.FONT_TINY) / 2;
+        drawStepBars(dc, cx, 384, steps, goal, goalRight);
 
         // Altitude, with a small mountain beside it
         var altW = dc.getTextWidthInPixels(_altitude, Graphics.FONT_XTINY);
@@ -330,31 +334,48 @@ class BearingsView extends WatchUi.WatchFace {
         dc.setPenWidth(1);
     }
 
-    // Seven bars: six previous days then today. Bright when the goal was met.
-    private function drawStepBars(dc as Dc, cx as Number, baseY as Number, steps as Number, goal as Number) as Void {
+    // Seven bars: six previous days then today (green). A past day is bright
+    // blue if its goal was met. The grey line is today's goal; it carries on
+    // to the right, under the grey goal number, so that number says what the
+    // line is worth. The line is always at the same height, and a day far over
+    // goal is cut off at the top of the chart.
+    private function drawStepBars(dc as Dc, cx as Number, baseY as Number, steps as Number, goal as Number,
+            lineRight as Number) as Void {
         var barW = 12;
         var gap = 7;
         var maxH = 46;
+        var goalH = 32;     // height of a bar that exactly meets the goal
         var n = _pastSteps.size() + 1;
-        var x = cx - (n * barW + (n - 1) * gap) / 2;
+        var width = n * barW + (n - 1) * gap;
+        var left = cx - width / 2;
 
-        var peak = steps > goal ? steps : goal;
-        for (var i = 0; i < _pastSteps.size(); i++) {
-            if (_pastSteps[i] > peak) {
-                peak = _pastSteps[i];
+        // Bars are measured against the goal. With no goal, against the best day.
+        var full = goal;
+        var fullH = goalH;
+        if (goal <= 0) {
+            full = steps > 1 ? steps : 1;
+            for (var i = 0; i < _pastSteps.size(); i++) {
+                if (_pastSteps[i] > full) {
+                    full = _pastSteps[i];
+                }
             }
-        }
-        if (peak < 1) {
-            peak = 1;
+            fullH = maxH;
         }
 
+        dc.setPenWidth(1);
+        dc.setColor(COLOR_GRID, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(left - 4, baseY, left + width + 4, baseY);
+
+        var x = left;
         for (var i = 0; i < n; i++) {
             var isToday = (i == n - 1);
             var s = isToday ? steps : _pastSteps[i];
             var g = isToday ? goal : _pastGoals[i];
-            var barH = maxH * s / peak;
+            var barH = fullH * s / full;
             if (barH < 3) {
                 barH = 3;
+            } else if (barH > maxH) {
+                barH = maxH;
             }
             var color = (g > 0 && s >= g) ? COLOR_BAR : COLOR_BAR_MISSED;
             if (isToday) {
@@ -363,6 +384,11 @@ class BearingsView extends WatchUi.WatchFace {
             dc.setColor(color, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(x, baseY - barH, barW, barH, 3);
             x += barW + gap;
+        }
+
+        if (goal > 0) {
+            dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(left - 4, baseY - goalH - 1, lineRight - (left - 4), 2);
         }
     }
 
