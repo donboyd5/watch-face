@@ -39,12 +39,15 @@ class BearingsView extends WatchUi.WatchFace {
     private const COLOR_BAR = 0x3399FF;
     private const COLOR_BAR_MISSED = 0x1F4F80;
     private const COLOR_AOD = 0xAAAAAA;
+    private const COLOR_GRID = 0x3A3A3A;
+    private const COLOR_GOAL_TICK = 0xC8C8C8;
 
     private const LEFT = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
     private const RIGHT = Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER;
     private const CENTER = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
 
     private var _asleep as Boolean = false;
+    private var _scaleFont as Graphics.VectorFont?;   // small type for the step chart's scale
 
     // Slow-changing data, refreshed once a minute rather than every second.
     private var _cachedMinute as Number = -1;
@@ -63,6 +66,8 @@ class BearingsView extends WatchUi.WatchFace {
     }
 
     function onLayout(dc as Dc) as Void {
+        // Smaller than the smallest built-in font, so the scale stays quiet.
+        _scaleFont = Graphics.getVectorFont({ :face => ["RobotoCondensedRegular", "RobotoRegular"], :size => 22 });
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -331,12 +336,15 @@ class BearingsView extends WatchUi.WatchFace {
     }
 
     // Seven bars: six previous days then today. Bright when the goal was met.
+    // A light tick across each bar marks that day's goal. Faint lines mark the
+    // top and bottom of the chart, with their values in small type at the left.
     private function drawStepBars(dc as Dc, cx as Number, baseY as Number, steps as Number, goal as Number) as Void {
         var barW = 12;
         var gap = 7;
         var maxH = 46;
         var n = _pastSteps.size() + 1;
-        var x = cx - (n * barW + (n - 1) * gap) / 2;
+        var width = n * barW + (n - 1) * gap;
+        var left = cx - width / 2;
 
         var peak = steps > goal ? steps : goal;
         for (var i = 0; i < _pastSteps.size(); i++) {
@@ -344,15 +352,26 @@ class BearingsView extends WatchUi.WatchFace {
                 peak = _pastSteps[i];
             }
         }
-        if (peak < 1) {
-            peak = 1;
+        var top = scaleTop(peak);
+
+        // Scale: top and bottom lines, and what they stand for
+        dc.setPenWidth(1);
+        dc.setColor(COLOR_GRID, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(left - 4, baseY - maxH, left + width + 4, baseY - maxH);
+        dc.drawLine(left - 4, baseY, left + width + 4, baseY);
+        var scaleFont = _scaleFont;
+        if (scaleFont != null) {
+            dc.setColor(COLOR_DIM, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(left - 9, baseY - maxH + 9, scaleFont, (top / 1000).toString() + "k", RIGHT);
+            dc.drawText(left - 9, baseY - 9, scaleFont, "0", RIGHT);
         }
 
+        var x = left;
         for (var i = 0; i < n; i++) {
             var isToday = (i == n - 1);
             var s = isToday ? steps : _pastSteps[i];
             var g = isToday ? goal : _pastGoals[i];
-            var barH = maxH * s / peak;
+            var barH = maxH * s / top;
             if (barH < 3) {
                 barH = 3;
             }
@@ -362,8 +381,26 @@ class BearingsView extends WatchUi.WatchFace {
             }
             dc.setColor(color, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(x, baseY - barH, barW, barH, 3);
+
+            if (g > 0) {
+                var goalY = baseY - maxH * g / top;
+                dc.setColor(COLOR_GOAL_TICK, Graphics.COLOR_TRANSPARENT);
+                dc.fillRectangle(x - 2, goalY - 1, barW + 4, 2);
+            }
             x += barW + gap;
         }
+    }
+
+    // The chart's top value: the highest count rounded up to a round number.
+    private function scaleTop(peak as Number) as Number {
+        var unit = 1000;
+        if (peak > 20000) {
+            unit = 5000;
+        } else if (peak > 10000) {
+            unit = 2000;
+        }
+        var top = ((peak + unit - 1) / unit) * unit;
+        return top < unit ? unit : top;
     }
 
     // Half sun on a horizon with an arrow: up for sunrise, down for sunset.
